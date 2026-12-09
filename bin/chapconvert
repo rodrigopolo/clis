@@ -86,6 +86,10 @@ def parse_timecode(timecode_str, framerate):
     """
     Parse HH:MM:SS:FF format timecode to total seconds.
 
+    The timecode is non-drop-frame: it counts frames at the nominal
+    integer rate (24 for 23.976, 30 for 29.97), so it is converted to a
+    frame number first and then divided by the real framerate.
+
     Args:
         timecode_str: String in format "HH:MM:SS:FF"
         framerate: Frame rate as float
@@ -109,10 +113,12 @@ def parse_timecode(timecode_str, framerate):
     if minutes >= 60 or seconds >= 60:
         raise ValueError(f"Invalid time values in: {timecode_str}")
 
-    # Calculate total seconds
-    total_seconds = (hours * 3600) + (minutes * 60) + seconds + (frames / framerate)
+    # Frame number at the nominal timecode rate, then real seconds
+    # (exact fraction, so whole seconds don't come out as x.999999)
+    timecode_fps = round(framerate)
+    total_frames = ((hours * 3600) + (minutes * 60) + seconds) * timecode_fps + frames
 
-    return total_seconds
+    return float(total_frames / Fraction(framerate).limit_denominator(1001))
 
 
 def read_chapters_from_csv(csv_path):
